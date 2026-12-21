@@ -1,9 +1,10 @@
 'use client';
 import { useState, useEffect, useCallback, useRef, type FormEvent, type ReactNode } from 'react';
-import { Home, Users, BookOpen, Newspaper, Layers3, ShoppingBag, Truck, Sparkles, ShieldCheck, Bookmark, Search, Bell, Plus, ArrowUpRight, ChevronRight, MessageCircle, ThumbsUp, X, Link2, Check, MapPin, Clock3, Star, UserRound, LogOut, Package, Code2, GraduationCap, Flag, Send, ExternalLink, ArrowRight, ImagePlus, Building2, RefreshCw, Cpu, Menu, Compass } from 'lucide-react';
+import { Home, Users, BookOpen, Newspaper, Layers3, ShoppingBag, Truck, Sparkles, ShieldCheck, Bookmark, Search, Bell, Plus, ArrowUpRight, ChevronRight, MessageCircle, ThumbsUp, X, Link2, Check, MapPin, Clock3, Star, UserRound, LogOut, Package, Code2, GraduationCap, Flag, Send, ExternalLink, ArrowRight, ImagePlus, Building2, RefreshCw, Cpu, Menu, Compass, ArrowLeftRight } from 'lucide-react';
 import { catalog, examples, courses, groups, news, sampleReviews, sampleThreads, type Item } from '../lib/content';
 import { Discover } from './Discover';
 import { DiscussionThread } from './DiscussionThread';
+import { Exchanges } from './Exchanges';
 type Data = {
     me: any;
     entities: Item[];
@@ -17,7 +18,7 @@ type Data = {
     audit: any[];
 };
 const initial: Data = { me: null, entities: [], comments: [], counts: [], links: [], progress: [], orders: [], reports: [], users: [], audit: [] };
-const titles: Record<string, string> = { feed: 'Khám phá', groups: 'Cộng đồng', learn: 'Học tập', news: 'Tin công nghệ', projects: 'Dự án', shop: 'Sản phẩm', logistics: 'Đơn hàng & Vận chuyển', assistant: 'Trợ lý công nghệ', reviews: 'Đánh giá', business: 'Doanh nghiệp', search: 'Tìm kiếm', profile: 'Hồ sơ của tôi', saved: 'Đã lưu', safety: 'Tin cậy & Hỗ trợ', admin: 'Quản trị', about: 'Về TECHHUB VN', questions: 'Hỏi đáp kỹ thuật' };
+const titles: Record<string, string> = { feed: 'Khám phá', groups: 'Cộng đồng', learn: 'Học tập', news: 'Tin công nghệ', projects: 'Dự án', shop: 'Mua bán', exchanges: 'Đổi đồ', logistics: 'Đơn hàng & Vận chuyển', assistant: 'Trợ lý công nghệ', reviews: 'Đánh giá', business: 'Doanh nghiệp', search: 'Tìm kiếm', profile: 'Hồ sơ của tôi', saved: 'Đã lưu', safety: 'Tin cậy & Hỗ trợ', admin: 'Quản trị', about: 'Về TECHHUB VN', questions: 'Hỏi đáp kỹ thuật' };
 const normalizeSearch = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'd').trim();
 const discussionKinds = ['post', 'question'];
 const communityFilters = [
@@ -380,9 +381,12 @@ export default function Hub() {
         const matches = visible(['product']).filter(product => tradeFilter === 'Tất cả'
             || (product.payload.type || 'B2C').includes(tradeFilter));
         return <>
-            <Head eyebrow="ĐIỆN TỬ & CÔNG NGHỆ" title="Khám phá sản phẩm"
-                desc="Tìm thiết bị theo danh mục, đọc đánh giá và so sánh cấu hình."
-                action={<button className="secondary" onClick={() => nav('reviews')}><Star size={17} /> Đánh giá & So sánh</button>} />
+            <Head eyebrow="ĐIỆN TỬ & CÔNG NGHỆ" title="Mua bán sản phẩm"
+                desc="Chọn sản phẩm có giá, tạo đơn mua và theo dõi giao hàng."
+                action={<div className="exchange-actions">
+                    <button className="secondary" onClick={() => nav('reviews')}><Star size={17} /> Đánh giá & So sánh</button>
+                    <button className="secondary" onClick={() => nav('exchanges')}><ArrowLeftRight size={17} /> Đổi đồ</button>
+                </div>} />
             <div className="filter-bar">
                 {filters([...new Set(products.map(product => product.category))])}
                 {tradeFilters()}
@@ -653,7 +657,7 @@ export default function Hub() {
     }
     function submitButton(label: string) { return <><div className="formerror" role="alert">{formError}</div><button className="primary full" type="submit" disabled={busy}>{busy ? 'Đang lưu...' : label}{!busy && <ArrowRight size={15}/>}</button></>; }
     const menu = [
-        { label: 'KHÁM PHÁ', items: [['feed', Compass], ['groups', Users], ['shop', ShoppingBag], ['business', Building2], ['reviews', Star]] },
+        { label: 'KHÁM PHÁ', items: [['feed', Compass], ['groups', Users], ['shop', ShoppingBag], ['exchanges', ArrowLeftRight], ['business', Building2], ['reviews', Star]] },
         { label: 'HỌC VÀ CHIA SẺ', items: [['learn', BookOpen], ['questions', MessageCircle], ['news', Newspaper], ['projects', Layers3], ['assistant', Sparkles]] },
         { label: 'CÁ NHÂN', items: [['saved', Bookmark], ['profile', UserRound], ['logistics', Truck], ['safety', ShieldCheck], ...(data.me?.admin ? ([['admin', ShieldCheck]] as const) : [])] },
     ] as const;
@@ -697,7 +701,7 @@ export default function Hub() {
     }
 
     const pages: Record<string, () => ReactNode> = {
-        feed, groups: communities, learn: learning, news: newsPage, projects, shop: marketplace, reviews,
+        feed, groups: communities, learn: learning, news: newsPage, projects, shop: marketplace, exchanges: () => <Exchanges />, reviews,
         business, logistics, assistant, profile, safety, admin, about, saved, questions, search: searchPage,
     };
 

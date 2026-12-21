@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowUpRight, BookOpen, Building2, Cpu, MessageSquare, Plus, Sparkles, Star, UsersRound } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpRight, BookOpen, Building2, Cpu, MessageSquare, Plus, Sparkles, Star, UsersRound } from 'lucide-react';
 import type { Item } from '../lib/content';
 
 type DiscoveryProps = {
@@ -14,7 +14,8 @@ type DiscoveryProps = {
 
 const destinations = [
     { page: 'groups', label: 'Cộng đồng', icon: UsersRound },
-    { page: 'shop', label: 'Sản phẩm', icon: Cpu },
+    { page: 'shop', label: 'Mua bán', icon: Cpu },
+    { page: 'exchanges', label: 'Đổi đồ', icon: ArrowLeftRight },
     { page: 'business', label: 'Doanh nghiệp', icon: Building2 },
     { page: 'reviews', label: 'Đánh giá', icon: Star },
     { page: 'learn', label: 'Học tập', icon: BookOpen },

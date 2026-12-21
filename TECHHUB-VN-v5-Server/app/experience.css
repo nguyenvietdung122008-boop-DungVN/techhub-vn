@@ -355,3 +355,36 @@ button:disabled { cursor: not-allowed; }
     .thread-comment.thread-reply { margin-inline-start: 8px; }
     .thread-comment .textbutton { min-height: 40px; }
 }
+
+.exchange-page { display: grid; gap: 24px; }
+.exchange-page .pagehead { margin-bottom: 0; }
+.exchange-tabs, .exchange-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.exchange-tabs .chip { display: inline-flex; align-items: center; gap: 7px; }
+.exchange-page section > h2 { margin: 0 0 12px; }
+.exchange-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px; }
+.exchange-panel { padding: clamp(16px, 3vw, 24px); }
+.exchange-panel h3 { font-size: 1.05rem; }
+.exchange-item { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.exchange-item .exchange-actions { margin-top: auto; }
+.exchange-item h3, .exchange-thread-link, .exchange-terms, .exchange-copy { overflow-wrap: anywhere; }
+.exchange-copy { margin: 0; white-space: pre-wrap; }
+.exchange-thread-list { display: grid; gap: 8px; }
+.exchange-thread-link { width: 100%; display: flex; padding: 13px 16px; gap: 12px; align-items: center; justify-content: space-between; text-align: left; }
+.exchange-thread-link:hover { border-color: var(--blue); }
+.exchange-thread-link small { display: block; margin-top: 2px; }
+.exchange-conversation { display: grid; gap: 16px; }
+.exchange-conversation > .textbutton { justify-self: start; }
+.exchange-page .exchange-conversation > h2 { margin-bottom: 0; }
+.exchange-conversation > .exchange-actions:empty { display: none; }
+.exchange-terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.exchange-terms > div { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.exchange-terms strong { display: block; margin: 3px 0 5px; }
+.exchange-messages { display: grid; gap: 10px; margin: 0; padding: 12px; list-style: none; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; max-height: 420px; overflow-y: auto; }
+.exchange-messages li { width: fit-content; max-width: min(90%, 48ch); padding: 9px 13px; background: #fff; border: 1px solid var(--line); border-radius: 11px; overflow-wrap: anywhere; }
+.exchange-messages .from-me { justify-self: end; background: var(--soft); }
+.exchange-messages p { margin: 2px 0 0; white-space: pre-wrap; }
+.exchange-confirmation { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 16px; }
+@media (max-width: 480px) {
+    .exchange-terms { grid-template-columns: 1fr; }
+    .exchange-thread-link { align-items: flex-start; flex-direction: column; }
+}

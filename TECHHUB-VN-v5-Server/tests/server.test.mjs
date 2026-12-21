@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 mkdirSync('.sites-runtime', {recursive:true});
 const temp=mkdtempSync(path.resolve('.sites-runtime/techhub-tests-'));
-for(const name of ['content','server']){let code=ts.transpileModule(readFileSync(`lib/${name}.ts`,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText.replace("from './content'","from './content.mjs'");writeFileSync(path.join(temp,`${name}.mjs`),code)}
+for(const name of ['content','server','exchange']){let code=ts.transpileModule(readFileSync(`lib/${name}.ts`,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText.replace("from './content'","from './content.mjs'").replace("from './server'","from './server.mjs'");writeFileSync(path.join(temp,`${name}.mjs`),code)}
 try{
 const {handleHub,readBody}=await import(path.join(temp,'server.mjs'));
+const {handleExchange}=await import(path.join(temp,'exchange.mjs'));
 const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON;');for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())sqlite.exec(readFileSync('drizzle/'+f,'utf8'));
 const db={prepare(sql){const state={values:[],bind(...v){this.values=v;return this},async all(){return {results:sqlite.prepare(sql).all(...this.values)}},async first(){return sqlite.prepare(sql).get(...this.values)||null},async run(){return sqlite.prepare(sql).run(...this.values)}};return state},async batch(stmts){sqlite.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());sqlite.exec('COMMIT');return out}catch(e){sqlite.exec('ROLLBACK');throw e}}};
 const alice={id:'alice',name:'Alice',admin:false},bob={id:'bob',name:'Bob',admin:false},admin={id:'admin',name:'Moderator',admin:true};
@@ -84,5 +85,87 @@ assert.equal(collected.length, 65);
 assert.equal(new Set(collected.map(comment => comment.id)).size, 65);
 assert.equal(collected[0].id, 'older-00');
 assert(collected.some(comment => comment.id === answer.id && comment.reply_to === original.id));
-console.log('PASS: authentication, origin checks, server roles, seller approval, posts/comments, idempotent reactions, progress isolation, trusted order pricing, order ownership/transitions, moderation, appeals, audit visibility, sample threads, group membership, reviews, targeted replies and thread pagination.');
+
+const exchangeOrigin = 'https://hub.test';
+const exchangeUrl = exchangeOrigin + '/api/exchanges';
+const exchangePost = (who, body, origin = exchangeOrigin) => handleExchange(new Request(exchangeUrl, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify(body),
+}), sqlite, who, exchangeOrigin);
+const exchangeGet = (who, params = {}) => handleExchange(new Request(exchangeUrl + '?' + new URLSearchParams(params)),
+    sqlite, who, exchangeOrigin);
+const listItem = async (who, title) => (await exchangePost(who, {
+    action: 'list', title, description: 'Món đã qua sử dụng', wanted: '',
+})).id;
+const keyboard = await listItem(alice, 'Bàn phím');
+const mouse = await listItem(bob, 'Chuột');
+const headset = await listItem(admin, 'Tai nghe');
+const propose = (who, offered, requested) => exchangePost(who, {
+    action: 'propose', offered, requested, body: 'Bạn muốn đổi hai món này không?',
+});
+await denied(() => exchangeGet(null), 401);
+await denied(() => exchangePost(alice, { action: 'withdraw', item: keyboard }, 'https://outside.test'), 403);
+await denied(() => propose(alice, mouse, keyboard), 400);
+await denied(() => propose(alice, keyboard, keyboard), 400);
+const { id: exchange } = await propose(alice, keyboard, mouse);
+assert.equal((await propose(bob, mouse, keyboard)).id, exchange);
+const { id: competing } = await propose(admin, headset, mouse);
+const readThread = (who, id = exchange, before) => exchangeGet(who, before ? { exchange: id, before } : { exchange: id });
+const accept = (who, id = exchange) => exchangePost(who, { action: 'accept', exchange: id });
+const say = (who, body, id = exchange) => exchangePost(who, { action: 'message', exchange: id, body });
+assert(!(await exchangeGet(admin)).exchanges.some(row => row.id === exchange));
+await denied(() => readThread(admin), 404);
+await denied(() => say(admin, 'Tin nhắn ngoài cuộc'), 404);
+await denied(() => accept(admin), 404);
+await denied(() => accept(alice), 409);
+await say(bob, 'Mình đồng ý thảo luận.');
+await accept(alice);
+await accept(alice);
+let summary = (await readThread(bob)).exchange;
+assert.equal(summary.proposer_accepted, 1);
+assert.equal(summary.recipient_accepted, 0);
+assert.equal(summary.status, 'pending');
+assert.equal((await exchangeGet(admin)).items.find(item => item.id === mouse).status, 'open');
+await Promise.all([accept(bob), accept(bob)]);
+summary = (await readThread(alice)).exchange;
+assert.equal(summary.status, 'agreed');
+assert.equal(summary.recipient_accepted, 1);
+assert.equal((await readThread(admin, competing)).exchange.status, 'cancelled');
+assert.equal((await exchangeGet(alice)).items.find(item => item.id === keyboard).status, 'exchanged');
+assert(!(await exchangeGet(admin)).items.some(item => item.id === mouse));
+await denied(() => accept(bob, competing), 409);
+await denied(() => propose(admin, headset, mouse), 409);
+await denied(() => exchangePost(alice, { action: 'cancel', exchange }), 409);
+for (let i = 0; i < 43; i++) await say(alice, 'Hẹn bàn giao ' + i);
+const recent = await readThread(bob);
+const earlier = await readThread(bob, exchange, recent.before);
+assert.equal(recent.messages.length, 40);
+assert.equal(earlier.messages.length, 5);
+assert.equal(earlier.before, null);
+assert(earlier.messages.at(-1).id < recent.messages[0].id);
+assert.equal((await get(alice)).orders.length, 1);
+
+const speaker = await listItem(bob, 'Loa');
+const { id: withdrawn } = await propose(admin, headset, speaker);
+await denied(() => exchangePost(alice, { action: 'withdraw', item: speaker }), 404);
+await exchangePost(bob, { action: 'withdraw', item: speaker });
+assert.equal((await readThread(admin, withdrawn)).exchange.status, 'cancelled');
+await denied(() => say(bob, 'Đã gỡ món', withdrawn), 409);
+const monitor = await listItem(bob, 'Màn hình');
+const { id: cancelled } = await propose(bob, monitor, headset);
+await exchangePost(admin, { action: 'cancel', exchange: cancelled });
+assert.equal((await readThread(bob, cancelled)).exchange.status, 'cancelled');
+assert.equal((await exchangeGet(bob)).items.find(item => item.id === monitor).status, 'open');
+const tablet = await listItem(alice, 'Máy tính bảng');
+const { id: firstFinal } = await propose(bob, monitor, tablet);
+const { id: secondFinal } = await propose(admin, headset, tablet);
+await say(alice, 'Mình đã đọc đề nghị thứ nhất', firstFinal);
+await say(alice, 'Mình đã đọc đề nghị thứ hai', secondFinal);
+await accept(bob, firstFinal);
+await accept(admin, secondFinal);
+const finals = await Promise.allSettled([accept(alice, firstFinal), accept(alice, secondFinal)]);
+assert.equal(finals.filter(result => result.status === 'fulfilled').length, 1);
+assert.equal(finals.find(result => result.status === 'rejected').reason.status, 409);
+assert.deepEqual([(await readThread(alice, firstFinal)).exchange.status,
+    (await readThread(alice, secondFinal)).exchange.status].sort(), ['agreed', 'cancelled']);
+console.log('PASS: authentication, origin checks, server roles, seller approval, posts/comments, idempotent reactions, progress isolation, trusted order pricing, order ownership/transitions, moderation, appeals, audit visibility, sample threads, group membership, reviews, targeted replies and thread pagination, private exchange chat, two-party consent and competing exchange closure.');
 }finally{rmSync(temp,{recursive:true,force:true})}
