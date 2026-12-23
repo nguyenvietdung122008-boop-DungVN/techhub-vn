@@ -11,6 +11,7 @@ const command = z.discriminatedUnion('action', [
     z.object({ action: z.literal('propose'), offered: id, requested: id, body: message }).strict(),
     z.object({ action: z.literal('message'), exchange: id, body: message }).strict(),
     z.object({ action: z.literal('accept'), exchange: id }).strict(),
+    z.object({ action: z.literal('revokeAcceptance'), exchange: id }).strict(),
     z.object({ action: z.literal('cancel'), exchange: id }).strict(),
 ]);
 
@@ -187,6 +188,18 @@ function writeExchange(db: DatabaseSync, user: Identity, action: ExchangeCommand
             if (exchange.status === 'cancelled') return { id: exchange.id };
             if (exchange.status !== 'pending') throw new HttpError(409, 'Hai bên đã chốt đổi đồ.');
             db.prepare("UPDATE exchanges SET status='cancelled',updated_at=? WHERE id=?").run(now, exchange.id);
+            return { id: exchange.id };
+        }
+        case 'revokeAcceptance': {
+            const exchange = findExchange(db, action.exchange, user.id);
+            if (exchange.status !== 'pending') throw new HttpError(409, 'Chỉ có thể rút lại đồng ý khi đề nghị chưa chốt.');
+            // A participant may revoke only their own consent, without cancelling the conversation.
+            const proposer = user.id === exchange.proposer ? 0 : exchange.proposer_accepted;
+            const recipient = user.id === exchange.recipient ? 0 : exchange.recipient_accepted;
+            if (proposer !== exchange.proposer_accepted || recipient !== exchange.recipient_accepted) {
+                db.prepare('UPDATE exchanges SET proposer_accepted=?,recipient_accepted=?,updated_at=? WHERE id=?')
+                    .run(proposer, recipient, now, exchange.id);
+            }
             return { id: exchange.id };
         }
         case 'accept': {

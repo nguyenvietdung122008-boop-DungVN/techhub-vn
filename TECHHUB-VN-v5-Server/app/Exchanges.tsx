@@ -244,12 +244,14 @@ function Conversation({ id, me, busy, revision, mutate, back }: {
                 <strong role="status">{exchangeStatus[exchange.status]}</strong>
                 {exchange.status === 'pending' && before === null && <>
                     <p className="muted">{!thread.bothSpoke ? 'Cả hai bên cần nhắn tin trước khi xác nhận.'
-                        : myAcceptance ? 'Bạn đã đồng ý. Đang chờ xác nhận của người kia.'
+                        : myAcceptance ? 'Bạn đã đồng ý. Bạn có thể rút lại trước khi người kia xác nhận.'
                         : theirAcceptance ? 'Người kia đã đồng ý. Bạn có thể xác nhận để chốt.'
                         : 'Cả hai bên cần đồng ý để chốt cuộc đổi.'}</p>
                     <div className="exchange-actions">
-                        <button className="primary" disabled={busy || !thread.bothSpoke || !!myAcceptance}
-                            onClick={() => void mutate({ action: 'accept', exchange: id })}>Đồng ý đổi đồ</button>
+                        {myAcceptance ? <button className="secondary" disabled={busy}
+                            onClick={() => void mutate({ action: 'revokeAcceptance', exchange: id })}>Rút lại đồng ý</button>
+                            : <button className="primary" disabled={busy || !thread.bothSpoke}
+                                onClick={() => void mutate({ action: 'accept', exchange: id })}>Đồng ý đổi đồ</button>}
                         <button className="secondary" disabled={busy} onClick={() => {
                             if (window.confirm('Đóng đề nghị đổi đồ này?')) void mutate({ action: 'cancel', exchange: id });
                         }}>Hủy đề nghị</button>
